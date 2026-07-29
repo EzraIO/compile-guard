@@ -1,0 +1,6 @@
+# case|mode|expected-result|expected-code|description
+valid|strict|success||Valid Spring annotation contracts
+transactional-alias-conflict|strict|failure|CGS1001|Conflicting @Transactional aliases
+async-return-type|strict|failure|CGS2001|Unsupported @Async return type
+async-configuration|strict|failure|CGS2002|@Async in a @Configuration class
+warning-mode|warning|success|CGS2001|Warning rollout for an invalid @Async method

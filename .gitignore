@@ -1,0 +1,10 @@
+target/
+*.class
+.idea/
+*.iml
+.project
+.classpath
+.settings/
+.DS_Store
+.mvn/timing.properties
+
