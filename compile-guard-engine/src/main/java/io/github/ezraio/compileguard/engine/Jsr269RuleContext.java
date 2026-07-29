@@ -4,7 +4,9 @@ import io.github.ezraio.compileguard.spi.RuleContext;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
@@ -18,6 +20,9 @@ import javax.lang.model.util.Types;
 final class Jsr269RuleContext implements RuleContext {
     private final Elements elements;
     private final Types types;
+    private final Map<Element, List<? extends Element>> roundDescendants =
+            new IdentityHashMap<Element, List<? extends Element>>();
+    private boolean roundActive;
 
     Jsr269RuleContext(ProcessingEnvironment environment) {
         this.elements = environment.getElementUtils();
@@ -57,9 +62,29 @@ final class Jsr269RuleContext implements RuleContext {
 
     @Override
     public List<? extends Element> descendants(Element root) {
+        if (roundActive) {
+            List<? extends Element> cached = roundDescendants.get(root);
+            if (cached != null) {
+                return cached;
+            }
+        }
         List<Element> result = new ArrayList<Element>();
         collect(root, result);
-        return Collections.unmodifiableList(result);
+        List<? extends Element> descendants = Collections.unmodifiableList(result);
+        if (roundActive) {
+            roundDescendants.put(root, descendants);
+        }
+        return descendants;
+    }
+
+    void beginRound() {
+        roundDescendants.clear();
+        roundActive = true;
+    }
+
+    void endRound() {
+        roundActive = false;
+        roundDescendants.clear();
     }
 
     @Override

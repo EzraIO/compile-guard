@@ -18,6 +18,7 @@ import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -51,17 +52,31 @@ class Jsr269RuleContextTest {
         assertNotEquals(keys.get(0), keys.get(1));
         assertTrue(keys.get(0).contains("TYPE:one.A") || keys.get(1).contains("TYPE:one.A"));
         assertTrue(keys.get(0).contains("TYPE:two.B") || keys.get(1).contains("TYPE:two.B"));
+        assertTrue(ElementKeyProbeProcessor.reusedWithinRound());
+        assertFalse(ElementKeyProbeProcessor.reusedAcrossRounds());
     }
 
     private static final class ElementKeyProbeProcessor extends AbstractProcessor {
         private static final List<String> PARAMETER_KEYS = new ArrayList<String>();
+        private static boolean reusedWithinRound;
+        private static boolean reusedAcrossRounds;
 
         static void reset() {
             PARAMETER_KEYS.clear();
+            reusedWithinRound = true;
+            reusedAcrossRounds = false;
         }
 
         static List<String> keys() {
             return new ArrayList<String>(PARAMETER_KEYS);
+        }
+
+        static boolean reusedWithinRound() {
+            return reusedWithinRound;
+        }
+
+        static boolean reusedAcrossRounds() {
+            return reusedAcrossRounds;
         }
 
         @Override
@@ -83,7 +98,16 @@ class Jsr269RuleContextTest {
             }
             Jsr269RuleContext context = new Jsr269RuleContext(processingEnv);
             for (Element root : roundEnvironment.getRootElements()) {
-                for (Element element : context.descendants(root)) {
+                context.beginRound();
+                List<? extends Element> first = context.descendants(root);
+                List<? extends Element> second = context.descendants(root);
+                reusedWithinRound &= first == second;
+                context.endRound();
+                context.beginRound();
+                List<? extends Element> nextRound = context.descendants(root);
+                reusedAcrossRounds |= first == nextRound;
+                context.endRound();
+                for (Element element : first) {
                     if (element.getKind() == ElementKind.PARAMETER) {
                         PARAMETER_KEYS.add(context.elementKey(element));
                     }

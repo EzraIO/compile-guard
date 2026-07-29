@@ -39,6 +39,12 @@ final class AsyncReturnTypeRule implements Rule {
                 }
                 AnnotationMirror annotation = context.findAnnotation(
                         element, SpringAnnotationNames.ASYNC);
+                boolean typeLevel = false;
+                if (annotation == null && element.getEnclosingElement() instanceof TypeElement) {
+                    annotation = context.findAnnotation(
+                            element.getEnclosingElement(), SpringAnnotationNames.ASYNC);
+                    typeLevel = annotation != null;
+                }
                 if (annotation == null) {
                     continue;
                 }
@@ -49,7 +55,7 @@ final class AsyncReturnTypeRule implements Rule {
                 findings.report(Finding.of(
                         DESCRIPTOR,
                         element,
-                        annotation,
+                        typeLevel ? null : annotation,
                         null,
                         "@Async methods must return void or a subtype of "
                                 + "java.util.concurrent.Future."));

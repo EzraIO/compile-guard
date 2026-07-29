@@ -1,6 +1,5 @@
 package io.github.ezraio.compileguard.engine;
 
-import io.github.ezraio.compileguard.spi.Finding;
 import io.github.ezraio.compileguard.spi.RoundContext;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,6 +22,7 @@ public final class CompileGuardEngine {
     private final ProcessorOptions options;
     private final RuleRegistry registry;
     private final Jsr269RuleContext ruleContext;
+    private final RuleDispatcher ruleDispatcher = new RuleDispatcher();
     private final FindingRouter findingRouter = new FindingRouter();
     private final List<CoreDiagnostic> startupDiagnostics;
     private boolean startupDiagnosticsReported;
@@ -64,27 +64,21 @@ public final class CompileGuardEngine {
                 roundEnvironment.processingOver(),
                 roundEnvironment.errorRaised(),
                 roots);
-        List<Finding> findings = new ArrayList<Finding>();
-        List<CoreDiagnostic> ruleFailures = new ArrayList<CoreDiagnostic>();
-        for (RegisteredRule registeredRule : registry.rules()) {
-            if (!options.isRuleEnabled(registeredRule.packId, registeredRule.code)) {
-                continue;
-            }
-            RuleExecution.Result result = RuleExecution.run(registeredRule, round, ruleContext);
-            if (result.isSuccessful()) {
-                findings.addAll(result.findings());
-            }
-            else {
-                Throwable exception = result.failure();
-                ruleFailures.add(new CoreDiagnostic(
-                        "CG0004",
-                        "Rule '" + registeredRule.code + "' failed: "
-                                + exception.getClass().getSimpleName() + ".",
-                        roots.isEmpty() ? null : roots.get(0)));
-            }
+        ruleContext.beginRound();
+        try {
+            RuleDispatcher.Result result = ruleDispatcher.dispatch(
+                    registry.rules(),
+                    options,
+                    round,
+                    ruleContext,
+                    roots.isEmpty() ? null : roots.get(0));
+            reportCoreDiagnostics(result.failures());
+            findingRouter.report(
+                    environment.getMessager(), options.mode(), ruleContext, result.findings());
         }
-        reportCoreDiagnostics(ruleFailures);
-        findingRouter.report(environment.getMessager(), options.mode(), ruleContext, findings);
+        finally {
+            ruleContext.endRound();
+        }
         return false;
     }
 

@@ -29,6 +29,13 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
       - run: mvn --batch-mode --no-transfer-progress clean verify
+      - name: Upload JaCoCo reports
+        if: matrix.java == 21
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-reports-jdk-21
+          path: '**/target/site/jacoco/'
+          if-no-files-found: error
 
   maven-demo:
     name: Maven bundle demo

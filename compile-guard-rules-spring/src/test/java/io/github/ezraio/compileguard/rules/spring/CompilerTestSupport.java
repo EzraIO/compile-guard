@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import javax.annotation.processing.Processor;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
 import javax.tools.JavaCompiler;
@@ -28,6 +29,16 @@ final class CompilerTestSupport {
 
     static CompilationResult compile(Map<String, String> sources, String... processorOptions)
             throws IOException {
+        return compileWithProcessors(
+                sources,
+                Collections.<Processor>singletonList(new CompileGuardProcessor()),
+                processorOptions);
+    }
+
+    static CompilationResult compileWithProcessors(
+            Map<String, String> sources,
+            Iterable<? extends Processor> processors,
+            String... processorOptions) throws IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         if (compiler == null) {
             throw new IllegalStateException("A JDK compiler is required to run compiler integration tests.");
@@ -36,6 +47,9 @@ final class CompilerTestSupport {
         StandardJavaFileManager fileManager = null;
         try {
             List<File> files = writeSources(directory, sources);
+            Path classesDirectory = Files.createDirectories(directory.resolve("classes"));
+            Path generatedSourcesDirectory =
+                    Files.createDirectories(directory.resolve("generated-sources"));
             DiagnosticCollector<JavaFileObject> diagnostics =
                     new DiagnosticCollector<JavaFileObject>();
             fileManager = compiler.getStandardFileManager(diagnostics, null, StandardCharsets.UTF_8);
@@ -44,6 +58,8 @@ final class CompilerTestSupport {
                     "-proc:only",
                     "-source", "8",
                     "-target", "8",
+                    "-d", classesDirectory.toString(),
+                    "-s", generatedSourcesDirectory.toString(),
                     "-Xlint:-options",
                     "-classpath", System.getProperty("java.class.path")));
             options.addAll(Arrays.asList(processorOptions));
@@ -54,7 +70,7 @@ final class CompilerTestSupport {
                     options,
                     null,
                     fileManager.getJavaFileObjectsFromFiles(files));
-            task.setProcessors(Collections.singletonList(new CompileGuardProcessor()));
+            task.setProcessors(processors);
             boolean success = task.call().booleanValue();
             return CompilationResult.freeze(success, diagnostics.getDiagnostics());
         }
@@ -168,6 +184,16 @@ final class CompilerTestSupport {
                 }
             }
             throw new AssertionError("Expected diagnostic " + code + " but found " + diagnostics + ".");
+        }
+
+        List<RecordedDiagnostic> diagnosticsForCode(String code) {
+            List<RecordedDiagnostic> matches = new ArrayList<RecordedDiagnostic>();
+            for (RecordedDiagnostic diagnostic : diagnostics) {
+                if (diagnostic.message.contains("[" + code + "]")) {
+                    matches.add(diagnostic);
+                }
+            }
+            return Collections.unmodifiableList(matches);
         }
 
         List<RecordedDiagnostic> getDiagnostics() {

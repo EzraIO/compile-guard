@@ -17,11 +17,13 @@ The rule applies to direct `@Transactional` annotations on types and methods.
 
 ### `CGS2001`: unsupported `@Async` return type
 
-Directly `@Async`-annotated methods must return `void` or a subtype of
-`java.util.concurrent.Future`. Raw and parameterized `Future`,
-`CompletableFuture`, and compatible Spring subtypes are accepted. Unresolved
-return types and type variables are skipped conservatively to avoid cascaded
-compiler diagnostics.
+Methods covered by a direct method-level `@Async` or by `@Async` on their
+declaring type must return `void` or a subtype of
+`java.util.concurrent.Future`. Type-level use covers methods declared directly
+in that type; it is not propagated into nested types and does not inspect
+inherited methods. Raw and parameterized `Future`, `CompletableFuture`, and
+compatible Spring subtypes are accepted. Unresolved return types and type
+variables are skipped conservatively to avoid cascaded compiler diagnostics.
 
 ### `CGS2002`: `@Async` in a configuration type
 
